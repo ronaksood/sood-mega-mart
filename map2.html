@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sood's Mega Mart - Global Branches Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:#f8fdf6;
+    color:#2d3748;
+  }
+  body.dark{
+    background:#1a202c;
+    color:#f8fdf6;
+  }
+  #app-container{
+    display:flex;
+    height:100vh;
+    width:100vw;
+  }
+  #sidebar{
+    width:380px;
+    background:#fff;
+    box-shadow:2px 0 6px rgba(0,0,0,0.1);
+    padding:20px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+  }
+  body.dark #sidebar{
+    background:#2d3748;
+  }
+
+  #sidebar header h1{
+    color:#2f855a;
+    font-size:1.7rem;
+    margin-bottom:0;
+  }
+  body.dark #sidebar header h1{
+    color:#9ae6b4;
+  }
+  #sidebar header p{
+    color:#4a5568;
+    font-size:0.95rem;
+  }
+  body.dark #sidebar header p{
+    color:#cbd5e0;
+  }
+
+  .search-box{
+    display:flex;
+    margin:15px 0 20px;
+  }
+  #search-input{
+    flex-grow:1;
+    padding:10px 15px;
+    border:1px solid #a0aec0;
+    border-radius:20px 0 0 20px;
+    outline:none;
+  }
+  .search-box button{
+    padding:10px 15px;
+    background:#38a169;
+    color:white;
+    border:none;
+    border-radius:0 20px 20px 0;
+    cursor:pointer;
+  }
+
+  .toggle-switch{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:10px;
+    cursor:pointer;
+  }
+  .switch{
+    position:relative;
+    display:inline-block;
+    width:50px;
+    height:24px;
+  }
+  .switch input{
+    display:none;
+  }
+  .slider{
+    position:absolute;
+    cursor:pointer;
+    top:0;
+    left:0;
+    right:0;
+    bottom:0;
+    background:#ccc;transition:.4s;
+    border-radius:24px;
+  }
+  .slider:before{
+    position:absolute;
+    content:"";
+    height:18px;
+    width:18px;
+    left:3px;
+    bottom:3px;
+    background:white;
+    transition:.4s;
+    border-radius:50%;
+  }
+  input:checked + .slider{
+    background:#38a169;
+  }
+  input:checked + .slider:before{
+    transform:translateX(26px);
+  }
+
+  #filter-nav h2{
+    font-size:1.1em;
+    color:#2d3748;
+    border-bottom:1px solid #e2e8f0;
+    padding-bottom:5px;
+    margin-bottom:10px;
+  }
+  body.dark #filter-nav h2{
+    color:#f8fdf6;
+    border-bottom:1px solid #4a5568;
+  }
+  #filter-nav ul{
+    list-style:none;
+    padding:0;
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  #filter-nav li a{
+    text-decoration:none;
+    color:#2f855a;
+    background:#f0fff4;
+    padding:5px 10px;
+    border-radius:15px;
+    font-size:0.9em;
+  }
+  #filter-nav li a:hover{
+    background:#c6f6d5;
+  }
+  body.dark #filter-nav li a{
+    background:#4a5568;
+    color:#9ae6b4;
+  }
+
+  #map-container{flex-grow:1;}
+  #map{height:100%;width:100%;}
+
+  .branch-card{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    border:1px solid #edf2f7;
+    padding:12px;
+    border-radius:12px;
+    margin-bottom:12px;
+    cursor:pointer;
+    transition:transform 0.2s,box-shadow 0.2s;
+  }
+  .branch-card:hover{
+    transform:scale(1.02);
+    box-shadow:0 4px 12px rgba(0,0,0,0.1);
+  }
+  body.dark .branch-card{
+    border:1px solid #4a5568;
+    background:#2d3748;
+  }
+  body.dark .branch-card:hover{
+    background:#2d3748;
+    box-shadow:0 0 8px rgba(255,255,255,0.1);
+  }
+  .branch-card img{
+    width:50px;
+    height:50px;
+    border-radius:50%;
+    object-fit:cover;
+    border:2px solid #38a169;
+  }
+
+  .category-badge{
+    background:#38a169;
+    color:white;
+    font-size:0.7em;
+    padding:2px 6px;
+    border-radius:6px;
+  }
+  .status-dot{
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    display:inline-block;
+    margin-left:4px;
+  }
+
+  .btn{
+    background:#38a169;
+    color:white;
+    border:none;
+    padding:6px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:0.8em;
+    margin-top:5px;
+  }
+  .btn:hover{background:#2f855a;}
+
+  .profile-popup{
+    padding:10px;
+    border-radius:8px;
+    background:white;
+    text-align:center;
+    width:160px;
+  }
+  .profile-popup img{
+    width:60px;
+    height:60px;
+    border-radius:50%;
+    border:2px solid #38a169;
+    margin-bottom:8px;
+    object-fit:cover;
+  }
+  .profile-popup h3{
+    margin:0 0 5px;
+    color:#2d3748;
+    font-size:1.1em;
+  }
+  .profile-popup p{
+    margin:0;
+    font-size:0.9em;
+    color:#4a5568;
+  }
+
+  .pin{
+    position:relative;
+    width:44px;
+    height:44px;
+    background:#38a169;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow:0 0 0 3px #fff;
+    animation:pulse 1.5s infinite;
+  }
+  .pin::after{
+    content:"";
+    position:absolute;
+    bottom:-10px;
+    left:50%;
+    transform:translateX(-50%);
+    width:0;height:0;
+    border-left:8px solid transparent;
+    border-right:8px solid transparent;
+    border-top:10px solid #38a169;
+  }
+  .pin img{
+    width:32px;height:32px;
+    border-radius:50%;
+    object-fit:cover;
+    border:2px solid #fff;
+  }
+  @keyframes pulse{
+    0%{transform:scale(1);opacity:1;}
+    70%{transform:scale(1.1);opacity:0.8;}
+    100%{transform:scale(1);opacity:1;}
+  }
+
+  #reset-view{
+    position:absolute;
+    top:10px;right:10px;
+    z-index:999;
+    background:#38a169;
+    color:white;
+    padding:6px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    }
+</style>
+</head>
+<body>
+<div id="app-container">
+  <aside id="sidebar">
+    <header>
+      <h1>🍏 Sood's Mega Mart</h1>
+      <p>Find our nearest store and get directions instantly.</p>
+    </header>
+
+    <label class="toggle-switch">
+      <span>🌙 Dark Mode</span>
+      <div class="switch">
+        <input type="checkbox" id="toggle-theme">
+        <span class="slider"></span>
+      </div>
+    </label>
+
+    <div class="search-box">
+      <input type="text" placeholder="Search branch or city..." id="search-input">
+      <button aria-label="Search">🔍</button>
+    </div>
+
+    <nav id="filter-nav">
+      <h2>Categories</h2>
+      <ul>
+        <li><a href="#" onclick="filterCategory('All')">All</a></li>
+        <li><a href="#" onclick="filterCategory('Vegetables')">Vegetables</a></li>
+        <li><a href="#" onclick="filterCategory('Bakery')">Bakery</a></li>
+        <li><a href="#" onclick="filterCategory('Dairy')">Dairy</a></li>
+      </ul>
+    </nav>
+
+    <div id="branch-list"></div>
+  </aside>
+
+  <main id="map-container">
+    <div id="map"></div>
+    <div id="reset-view">🌍 World View</div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+<script>
+// using random photos
+function storePhoto(i){
+  return `https://picsum.photos/seed/${i + 100}/60/60`; 
+  // Adding 100 to the seed for better randomness
+}
+
+// Build large branch array
+const branches=[];
+const indianCities=[
+  ["Chandigarh","Vegetables",30.7333,76.7794],
+  ["Bengaluru","Bakery",12.9716,77.5946],
+  ["Assam","Vegetables",26.2006,92.9376],
+  ["Hyderabad","Dairy",17.3850,78.4867],
+  ["Chennai","Vegetables",13.0827,80.2707],
+  ["Pune","Bakery",18.5204,73.8567],
+  ["Jaipur","Dairy",26.9124,75.7873],
+  ["Lucknow","Vegetables",26.8467,80.9462],
+  ["Nagpur","Bakery",21.1458,79.0882],
+  ["Kolkata","Vegetables",22.5726,88.3639],
+  ["Delhi","Dairy",28.6139,77.2090],
+  ["Ahmedabad","Vegetables",23.0225,72.5714],
+  ["Bhopal","Bakery",23.2599,77.4126],
+  ["Goa","Dairy",15.2993,74.1240],
+  ["Shimla","Vegetables",31.1048,77.1734]
+];
+indianCities.forEach((c,i)=>{
+  branches.push({
+    name:`Sood's Mega Mart ${c[0]}`,
+    category:c[1],city:c[0],lat:c[2],lng:c[3],
+    phone:"+9198765"+(30000+i),
+    img:storePhoto(i)
+  });
+});
+const worldCities=[
+  ["London, UK","Bakery",51.5074,-0.1278],
+  ["New York, USA","Vegetables",40.7128,-74.0060],
+  ["Tokyo, Japan","Dairy",35.6762,139.6503],
+  ["Paris, France","Bakery",48.8566,2.3522],
+  ["Sydney, Australia","Vegetables",-33.8688,151.2093],
+  ["Toronto, Canada","Bakery",43.65107,-79.347015],
+  ["Dubai, UAE","Dairy",25.276987,55.296249],
+  ["Singapore","Vegetables",1.3521,103.8198],
+  ["Munich, Germany","Bakery",48.1351,11.5820],
+  ["Los Angeles, USA","Vegetables",34.0522,-118.2437],
+  ["Rio, Brazil","Dairy",-22.9068,-43.1729],
+  ["Cape Town, South Africa","Bakery",-33.9249,18.4241],
+  ["Moscow, Russia","Vegetables",55.7558,37.6173],
+  ["Beijing, China","Dairy",39.9042,116.4074],
+  ["Rome, Italy","Bakery",41.9028,12.4964],
+  ["Bangkok, Thailand","Vegetables",13.7563,100.5018],
+  ["Madrid, Spain","Dairy",40.4168,-3.7038],
+  ["Mexico City, Mexico","Bakery",19.4326,-99.1332],
+  ["Seoul, South Korea","Vegetables",37.5665,126.9780],
+  ["Wellington, New Zealand","Bakery",-41.2865,174.7762],
+  ["Istanbul, Turkey","Dairy",41.0082,28.9784],
+  ["Kuala Lumpur, Malaysia","Vegetables",3.1390,101.6869],
+  ["Cairo, Egypt","Bakery",30.0444,31.2357],
+  ["Lagos, Nigeria","Dairy",6.5244,3.3792],
+  ["Buenos Aires, Argentina","Vegetables",-34.6037,-58.3816]
+];
+worldCities.forEach((c,i)=>{
+  branches.push({
+    name:`Sood's Mega Mart ${c[0]}`,
+    category:c[1],city:c[0],lat:c[2],lng:c[3],
+    phone:"+910000"+(40000+i),
+    img:storePhoto(i+50)
+  });
+});
+
+let map;let markerCluster;
+function initializeMap(){
+  map=L.map('map').setView([20,0],2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'&copy; OpenStreetMap contributors'
+  }).addTo(map);
+  markerCluster=L.markerClusterGroup();
+  renderMarkers(branches);
+  map.addLayer(markerCluster);
+}
+
+function renderMarkers(list){
+  markerCluster.clearLayers();
+  list.forEach((branch,i)=>{
+    const icon=L.divIcon({
+      html:`<div class="pin"><img src="${branch.img}"></div>`,
+      className:"",iconSize:[44,54],iconAnchor:[22,54],popupAnchor:[0,-44]
+    });
+    const marker=L.marker([branch.lat,branch.lng],{icon});
+    marker.bindPopup(`
+      <div class="profile-popup">
+        <img src="${branch.img}" alt="${branch.name}">
+        <h3>${branch.name}</h3>
+        <p>${branch.category} • ${branch.city}</p>
+        <button class="btn" onclick="window.open('https://www.google.com/maps?q=${branch.lat},${branch.lng}')">Get Directions</button>
+        <button class="btn" onclick="window.location.href='tel:${branch.phone}'">Call Now</button>
+      </div>
+    `);
+    markerCluster.addLayer(marker);
+  });
+}
+
+const branchListContainer=document.getElementById('branch-list');
+function renderBranchList(list){
+  branchListContainer.innerHTML='<h2 class="text-lg font-semibold text-green-700 mb-2">Branches</h2>';
+  list.forEach((branch,i)=>{
+    const openNow=Math.random()>0.5;
+    const branchDiv=document.createElement('div');
+    branchDiv.classList.add('branch-card');
+    branchDiv.innerHTML=`
+      <img src="${branch.img}" alt="${branch.name}">
+      <div class="branch-details">
+        <p><strong>${branch.name}</strong>
+           <span class="status-dot" style="background:${openNow?'#38a169':'#cbd5e0'};"></span></p>
+        <p><span class="category-badge">${branch.category}</span> • ${branch.city}</p>
+        <button class="btn" onclick="window.open('https://www.google.com/maps?q=${branch.lat},${branch.lng}')">Get Directions</button>
+      </div>
+    `;
+    branchDiv.addEventListener('click',()=>map.flyTo([branch.lat,branch.lng],5));
+    branchListContainer.appendChild(branchDiv);
+  });
+}
+
+function filterCategory(cat){
+  const filtered=cat==='All'?branches:branches.filter(b=>b.category===cat);
+  renderBranchList(filtered);
+  renderMarkers(filtered);
+}
+
+document.getElementById('search-input').addEventListener('input',e=>{
+  const term=e.target.value.toLowerCase();
+  const filtered=branches.filter(b=>b.name.toLowerCase().includes(term)||b.city.toLowerCase().includes(term));
+  renderBranchList(filtered);
+  renderMarkers(filtered);
+});
+
+// Toggle theme
+document.getElementById('toggle-theme').addEventListener('change',()=>{
+  document.body.classList.toggle('dark');
+});
+
+// Reset view
+document.getElementById('reset-view').addEventListener('click',()=>map.setView([20,0],2));
+
+document.addEventListener('DOMContentLoaded',()=>{
+  initializeMap();
+  renderBranchList(branches);
+});
+</script>
+</body>
+</html>
